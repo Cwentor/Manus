@@ -320,6 +320,12 @@ category: web
   <span class="web-card-tag">Serverless API</span>
 </a>
 
+<a class="web-card" draggable="false" href="https://apixy.top/my-api" target="_blank" rel="noopener">
+  <span class="web-card-icon">🔑</span>
+  <span class="web-card-title">Apixy</span>
+  <span class="web-card-tag">AI 模型 API 中转 · 按量计费</span>
+</a>
+
   </div>
 </div>
 
