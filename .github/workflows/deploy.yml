@@ -21,6 +21,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 更新日志页由 git log 生成，浅克隆只有 1 条记录，必须拉全量历史
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4

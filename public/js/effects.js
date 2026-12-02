@@ -21,10 +21,10 @@
   /* ================================================================== */
   /* 1. 鼠标轨迹画廊                                                     */
   /* ================================================================== */
-  (function mouseTrail() {
+  const trailApi = (function mouseTrail() {
     const stage = document.getElementById('trailStage');
     const layer = document.getElementById('trailCards');
-    if (!stage || !layer || !POOL.length || reduceMotion) return;
+    if (!stage || !layer || !POOL.length || reduceMotion) return null;
 
     const LIFETIME = 2500; // 卡片存活时长（ms）
     const MIN_GAP = 70;    // 生成节流
@@ -94,6 +94,7 @@
     /* 入场先铺几张静态卡，避免一进来这块是空的 */
     function seed() {
       const r = stage.getBoundingClientRect();
+      if (r.width < 40) return; // 面板处于隐藏态（display:none）时不铺卡
       const spots = [
         [0.24, 0.3], [0.48, 0.2], [0.74, 0.32],
         [0.32, 0.7], [0.64, 0.74],
@@ -104,7 +105,31 @@
         mount(x, r.height * py, false, POOL[i % POOL.length]);
       });
     }
-    seed();
+    /* 首屏铺卡必须等布局稳定：DOMContentLoaded 时字体/容器尺寸可能还没落定，
+       提前量会把卡片全挤到左上角。等 load 之后再铺一帧。 */
+    let seeded = false;
+    function seedOnce() {
+      if (seeded) return;
+      seeded = true;
+      seed();
+    }
+    if (document.readyState === 'complete') {
+      requestAnimationFrame(seedOnce);
+    } else {
+      window.addEventListener('load', () => requestAnimationFrame(seedOnce), { once: true });
+    }
+
+    /* 窗口尺寸变化后静态卡的位置会过期，未被鼠标接管时按新尺寸重铺 */
+    let resizeTimer = 0;
+    window.addEventListener('resize', () => {
+      if (touched) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        alive.slice().forEach((c) => retire(c, true));
+        seeded = false;
+        seedOnce();
+      }, 180);
+    });
 
     /* 鼠标接管：静态卡淡出，之后完全跟随光标 */
     stage.addEventListener('pointerenter', () => {
@@ -138,6 +163,21 @@
       },
       { passive: true }
     );
+
+    /** 清空当前所有卡（切换面板 / 重铺时用） */
+    function clearAll() {
+      alive.slice().forEach((c) => retire(c, true));
+    }
+
+    /** 重新铺静态卡：面板从隐藏切回可见时调用，此时才有真实尺寸 */
+    function refresh() {
+      clearAll();
+      if (touched) return;
+      seeded = false;
+      seedOnce();
+    }
+
+    return { refresh, clear: clearAll };
   })();
 
   /* ================================================================== */
@@ -313,5 +353,48 @@
         c.style.cursor = 'grab';
       });
     }
+  })();
+
+  /* ================================================================== */
+  /* 3. 切换键：轨迹画廊 / 卡堆                                           */
+  /* ================================================================== */
+  (function panelTabs() {
+    const tabs = Array.from(document.querySelectorAll('.fx-tab'));
+    if (!tabs.length) return;
+
+    const panels = {
+      trail: document.getElementById('mouse-trail'),
+      disk: document.getElementById('card-stack'),
+    };
+
+    function activate(name, moveFocus) {
+      tabs.forEach((t) => {
+        const on = t.dataset.fxPanel === name;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        if (on && moveFocus) t.focus();
+      });
+
+      Object.keys(panels).forEach((key) => {
+        const el = panels[key];
+        if (el) el.hidden = key !== name;
+      });
+
+      /* 面板刚从 display:none 恢复，此时量尺寸才准确 */
+      if (name === 'trail' && trailApi) trailApi.refresh();
+    }
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => activate(tab.dataset.fxPanel));
+
+      tab.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const step = e.key === 'ArrowRight' ? 1 : tabs.length - 1;
+        const next = tabs[(i + step) % tabs.length];
+        activate(next.dataset.fxPanel, true);
+      });
+    });
   })();
 })();

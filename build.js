@@ -20,6 +20,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execSync } = require('node:child_process');
 const matter = require('gray-matter');
 const MarkdownIt = require('markdown-it');
 const { createHighlighter } = require('shiki');
@@ -403,6 +404,204 @@ function renderBlogCard(tpl, post, index) {
 /** 朋友圈动态 */
 
 /* ---------------------------------------------------------------------------
+ * 站务页数据：数据统计 / 更新日志
+ * ------------------------------------------------------------------------- */
+
+/** 统计草稿目录下的 Markdown 数量（draft 不参与构建，只用于展示「还有多少没发」） */
+function countDrafts() {
+  let n = 0;
+  const walk = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith('.md')) n += 1;
+    }
+  };
+  walk(DRAFT_DIR);
+  return n;
+}
+
+/**
+ * 汇总站点统计
+ * - 字数：正文去空白字符后的长度（不含 Front-matter）
+ * - 月份 / 年份：按 Front-matter 的 date 前 7 / 4 位
+ */
+function computeStats(posts) {
+  const tags = new Map();
+  const cats = new Map();
+  const months = new Map();
+  const years = new Map();
+  let chars = 0;
+  let featured = 0;
+  let noDate = 0;
+
+  for (const p of posts) {
+    chars += String(p.body || '').replace(/\s/g, '').length;
+    if (p.data.featured === true) featured += 1;
+
+    for (const t of p.data.tags || []) tags.set(t, (tags.get(t) || 0) + 1);
+
+    const label = p.categoryLabel || p.category || '未分类';
+    cats.set(label, (cats.get(label) || 0) + 1);
+
+    const date = String(p.data.date || '');
+    const ym = /^(\d{4})-(\d{2})/.exec(date);
+    if (ym) {
+      const key = `${ym[1]}-${ym[2]}`;
+      months.set(key, (months.get(key) || 0) + 1);
+      years.set(ym[1], (years.get(ym[1]) || 0) + 1);
+    } else {
+      noDate += 1;
+    }
+  }
+
+  /* 月份补零：从最早到最晚连续铺满，空缺月份照样画出来（如实反映断更） */
+  const monthList = [];
+  if (months.size) {
+    const keys = [...months.keys()].sort();
+    const [fy, fm] = keys[0].split('-').map(Number);
+    const [ly, lm] = keys[keys.length - 1].split('-').map(Number);
+    let y = fy;
+    let m = fm;
+    while (y < ly || (y === ly && m <= lm)) {
+      const key = `${y}-${String(m).padStart(2, '0')}`;
+      monthList.push({ key, value: months.get(key) || 0 });
+      m += 1;
+      if (m > 12) { m = 1; y += 1; }
+    }
+  }
+
+  return {
+    posts: posts.length,
+    chars,
+    featured,
+    noDate,
+    drafts: countDrafts(),
+    tags: [...tags.entries()].sort((a, b) => b[1] - a[1]),
+    cats: [...cats.entries()].sort((a, b) => b[1] - a[1]),
+    months: monthList,
+    years: [...years.entries()].sort((a, b) => b[0].localeCompare(a[0])),
+  };
+}
+
+/** 月份柱状图：构建期直出内联 SVG，无图表库、无运行时脚本 */
+function renderMonthChart(months) {
+  if (!months.length) return '<p class="empty-state">还没有带日期的文章。</p>';
+
+  const W = 760;
+  const H = 250;
+  const padL = 34;
+  const padR = 10;
+  const padT = 18;
+  const padB = 30;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+  const max = Math.max(...months.map((m) => m.value), 1);
+  const step = innerW / months.length;
+  const barW = Math.min(34, step * 0.5);
+
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="按月发布数量">`);
+
+  /* 水平网格 + 刻度 */
+  for (let i = 0; i <= 4; i += 1) {
+    const ratio = i / 4;
+    const y = padT + innerH * (1 - ratio);
+    const val = Math.round(max * ratio);
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`);
+    parts.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--text-faint)">${val}</text>`);
+  }
+
+  months.forEach((m, i) => {
+    const cx = padL + step * i + step / 2;
+    const h = innerH * (m.value / max);
+    const y = padT + innerH - h;
+    if (m.value > 0) {
+      parts.push(`<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, 3).toFixed(1)}" rx="5" fill="var(--accent)"><title>${m.key} · ${m.value} 篇</title></rect>`);
+      parts.push(`<text x="${cx.toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" font-family="var(--font-mono)" fill="var(--accent)">${m.value}</text>`);
+    } else {
+      parts.push(`<rect x="${(cx - barW / 2).toFixed(1)}" y="${padT + innerH - 2}" width="${barW.toFixed(1)}" height="2" rx="1" fill="var(--border-strong)"><title>${m.key} · 0 篇</title></rect>`);
+    }
+    /* 标签：月份跨年时补上年份前缀 */
+    const label = months.some((x) => x.key.slice(0, 4) !== m.key.slice(0, 4))
+      ? `${m.key.slice(2, 4)}/${m.key.slice(5)}`
+      : `${Number(m.key.slice(5))}月`;
+    parts.push(`<text x="${cx.toFixed(1)}" y="${H - 9}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--text-faint)">${label}</text>`);
+  });
+
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+/** 条形排行：名称 / 比例条 / 数量 */
+function renderRank(entries, limit = 12) {
+  const list = entries.slice(0, limit);
+  if (!list.length) return '<p class="empty-state">暂无数据。</p>';
+  const max = Math.max(...list.map((e) => e[1]), 1);
+  return list
+    .map(([name, value]) => {
+      const pct = Math.max(2, Math.round((value / max) * 100));
+      return `<div class="rank-row">
+        <span class="rank-name" title="${escAttr(name)}">${escHtml(name)}</span>
+        <span class="rank-bar"><span style="width:${pct}%"></span></span>
+        <span class="rank-num">${value}</span>
+      </div>`;
+    })
+    .join('');
+}
+
+/** 读取 git log；仓库缺失或非 Git 环境时返回 null，页面会降级提示 */
+function readGitLog(limit = 160) {
+  try {
+    const raw = execSync(
+      `git log -n ${limit} --date=short --pretty=format:%ad%x09%h%x09%s`,
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+    ).trim();
+    if (!raw) return null;
+
+    const TYPE_RE = /^([a-zA-Z]+)(\([^)]*\))?!?:\s*/;
+    const groups = new Map();
+
+    for (const line of raw.split('\n')) {
+      const [date, hash, ...rest] = line.split('\t');
+      const subject = rest.join('\t') || '';
+      if (!date || !hash) continue;
+      const m = TYPE_RE.exec(subject);
+      const type = m ? m[1].toLowerCase() : 'note';
+      const text = m ? subject.slice(m[0].length) : subject;
+      if (!groups.has(date)) groups.set(date, []);
+      groups.get(date).push({ hash, type, text });
+    }
+    return groups;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** 渲染更新日志时间轴 */
+function renderGitLog(groups) {
+  if (!groups || !groups.size) return null;
+  const KNOWN = ['feat', 'fix', 'docs', 'style', 'chore', 'content', 'refactor', 'test', 'perf'];
+  const out = [];
+  for (const [date, items] of groups) {
+    out.push('<div class="log-group">');
+    out.push(`<p class="log-date">${escHtml(date)}</p>`);
+    out.push('<ul class="log-list">');
+    for (const it of items) {
+      const type = KNOWN.includes(it.type) ? it.type : 'note';
+      const label = type === 'note' ? 'misc' : type;
+      out.push(
+        `<li class="log-item"><span class="log-type is-${escAttr(type)}">${escHtml(label)}</span>` +
+        `<span>${escHtml(it.text)}</span><span class="log-hash">${escHtml(it.hash)}</span></li>`
+      );
+    }
+    out.push('</ul></div>');
+  }
+  return `<div class="timeline">${out.join('')}</div>`;
+}
+
+/* ---------------------------------------------------------------------------
  * 主流程
  * ------------------------------------------------------------------------- */
 
@@ -744,6 +943,64 @@ async function main() {
       BUILD_META: escHtml(buildMeta),
     });
     fs.writeFileSync(path.join(DIR.dist, 'workspace.html'), workspaceHtml, 'utf8');
+
+    /* -- 13.5 站务页：数据统计 / 更新日志 -- */
+    log.step('生成数据统计与更新日志 …');
+
+    const stats = computeStats(posts);
+
+    const metricsHtml = [
+      { label: '文章总数', value: stats.posts, sub: `另有 ${stats.drafts} 篇草稿未发布` },
+      { label: '分类', value: stats.cats.length, sub: '按一级目录归并' },
+      { label: '标签', value: stats.tags.length, sub: stats.tags.length ? `最高频：${stats.tags[0][0]} ${stats.tags[0][1]}` : '暂无标签' },
+      {
+        label: '累计字数',
+        value: (stats.chars / 10000).toFixed(1),
+        suffix: '万',
+        sub: `${stats.chars.toLocaleString('en-US')} 字（去空白）`,
+      },
+      { label: '精选长文', value: stats.featured, sub: 'featured: true' },
+      { label: '平均篇幅', value: stats.posts ? Math.round(stats.chars / stats.posts).toLocaleString('en-US') : 0, suffix: '字', sub: '每篇正文长度' },
+    ]
+      .map((m) => `<div class="metric">
+        <p class="metric-label"><span class="dot"></span>${escHtml(m.label)}</p>
+        <p class="metric-value">${escHtml(String(m.value))}${m.suffix ? `<small>${escHtml(m.suffix)}</small>` : ''}</p>
+        <p class="metric-sub">${escHtml(m.sub)}</p>
+      </div>`)
+      .join('');
+
+    const statsHtml = applyTokens(loadTemplate('stats.html'), {
+      PROFILE_NAME: escHtml(profile.name),
+      COPYRIGHT_NAME: escHtml(profile.copyright_name || profile.name),
+      BUILD_META: escHtml(buildMeta),
+      METRICS: metricsHtml,
+      MONTH_CHART: renderMonthChart(stats.months),
+      CAT_COUNT: String(stats.cats.length),
+      CAT_RANK: renderRank(stats.cats, 10),
+      TAG_COUNT: String(stats.tags.length),
+      TAG_RANK: renderRank(stats.tags, 12),
+      YEAR_RANK: renderRank(stats.years, 12),
+      NO_DATE: String(stats.noDate),
+    });
+    fs.writeFileSync(path.join(DIR.dist, 'stats.html'), statsHtml, 'utf8');
+
+    const gitGroups = readGitLog();
+    const logBody = renderGitLog(gitGroups);
+    const commitCount = gitGroups
+      ? [...gitGroups.values()].reduce((n, arr) => n + arr.length, 0)
+      : 0;
+
+    const changelogHtml = applyTokens(loadTemplate('changelog.html'), {
+      PROFILE_NAME: escHtml(profile.name),
+      COPYRIGHT_NAME: escHtml(profile.copyright_name || profile.name),
+      BUILD_META: escHtml(buildMeta),
+      LOG_RANGE: gitGroups ? `最近 ${commitCount} 条提交 · ${gitGroups.size} 天` : '未读取到提交历史',
+      LOG_BODY: logBody || '<p class="empty-state">没有读到 git 提交记录。</p>',
+      LOG_NOTE: gitGroups
+        ? '日志由 <code>git log</code> 在构建时读取，按日期倒序分组；类型前缀取自 Conventional Commits（feat / fix / docs / style / chore / content / refactor / test / perf）。'
+        : '构建环境里没有可用的 <code>.git</code> 目录，读不到提交历史。本地 <code>npm run build</code> 正常；若在 CI 上部署，请把 checkout 的 <code>fetch-depth</code> 设为 0，否则只能拿到一条浅克隆记录。',
+    });
+    fs.writeFileSync(path.join(DIR.dist, 'changelog.html'), changelogHtml, 'utf8');
 
     /* -- 14. 文章整页：每篇长文 / 产品输出 dist/articles/<slug>.html -- */
     log.step('生成文章整页 dist/articles/*.html …');

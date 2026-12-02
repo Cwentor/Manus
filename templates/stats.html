@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="站点数据统计 — 文章、标签、分类、字数与访问量">
+  <!-- 主题预置：CSS 解析前定下 data-theme，避免闪暗 -->
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('showcase-theme');
+        document.documentElement.dataset.theme =
+          saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (_) {}
+    })();
+  </script>
+  <title>数据统计 · {{PROFILE_NAME}}</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin>
+  <link rel="stylesheet" href="https://fontsapi.zeoseven.com/292/main/result.css">
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/insights.css">
+</head>
+<body>
+
+  <nav class="navbar" aria-label="主导航">
+    <div class="nav-inner">
+      <a class="nav-logo" href="index.html">{{PROFILE_NAME}}</a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">主页</a>
+        <a class="nav-link" href="stamps/index.html">集邮册</a>
+        <a class="nav-link" href="workspace.html">工作台</a>
+        <a class="nav-link is-active is-optional" href="stats.html" aria-current="page">统计</a>
+        <a class="nav-link is-optional" href="changelog.html">日志</a>
+        <button class="theme-toggle" aria-label="切换主题" type="button">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.73 12.73 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <div class="container">
+
+      <header class="page-head">
+        <p class="page-eyebrow">Statistics</p>
+        <h1 class="page-title">数据统计</h1>
+        <p class="page-lead">
+          全部数字在构建时算好，写进这份 HTML —— 没有数据库查询，也没有统计接口。
+          访问量来自页脚的 VerCount，其余都来自 <code>content/</code> 目录本身。
+        </p>
+      </header>
+
+      <section class="metric-grid" aria-label="站点概览">
+        {{METRICS}}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>发布节奏</h2>
+          <span class="hint">按 Front-matter 的 date 聚合</span>
+        </div>
+        <div class="chart">{{MONTH_CHART}}</div>
+      </section>
+
+      <div class="duo">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>分类分布</h2>
+            <span class="hint">{{CAT_COUNT}} 类</span>
+          </div>
+          <div class="rank">{{CAT_RANK}}</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>高频标签</h2>
+            <span class="hint">共 {{TAG_COUNT}} 个标签</span>
+          </div>
+          <div class="rank">{{TAG_RANK}}</div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>访问量</h2>
+          <span class="hint">VerCount · 不蒜子兼容接口</span>
+        </div>
+        <div class="visit-grid">
+          <div class="visit">
+            <b id="busuanzi_value_site_pv">–</b>
+            <span>总浏览量 PV</span>
+          </div>
+          <div class="visit">
+            <b id="busuanzi_value_site_uv">–</b>
+            <span>总访客数 UV</span>
+          </div>
+          <div class="visit">
+            <b id="busuanzi_value_page_pv">–</b>
+            <span>本页浏览</span>
+          </div>
+        </div>
+        <p class="notice">
+          脚本被拦截或服务不可达时这里会一直显示 <b>–</b>，属于预期行为，不影响页面其余部分。
+          若要看 30 天趋势，需要接 Umami 之类的时序统计，VerCount 只提供累计值。
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>年度归档</h2>
+          <span class="hint">点年份跳到工作台</span>
+        </div>
+        <div class="rank">
+          {{YEAR_RANK}}
+        </div>
+      </section>
+
+      <p class="notice">
+        统计口径：字数为正文去空白字符后的长度，不含 Front-matter 与代码块语言标记；
+        分类取一级目录名；<b>{{NO_DATE}}</b> 篇早期导入的文档缺 <code>date</code> 字段，
+        未计入发布节奏与年度归档。
+      </p>
+
+      <div class="page-links">
+        <a href="changelog.html">→ 查看更新日志</a>
+        <a href="workspace.html">→ 进入工作台</a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p class="footer-copyright">Copyright © 2026 {{COPYRIGHT_NAME}} · All Rights Reserved</p>
+      <p class="footer-text">{{BUILD_META}}</p>
+    </div>
+  </footer>
+
+  <script async src="https://events.vercount.one/js"></script>
+  <script>
+    (function () {
+      var btn = document.querySelector('.theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('showcase-theme', next); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="站点更新日志 — 由 git log 自动生成">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('showcase-theme');
+        document.documentElement.dataset.theme =
+          saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      } catch (_) {}
+    })();
+  </script>
+  <title>更新日志 · {{PROFILE_NAME}}</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fontsapi.zeoseven.com" crossorigin>
+  <link rel="stylesheet" href="https://fontsapi.zeoseven.com/292/main/result.css">
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/insights.css">
+</head>
+<body>
+
+  <nav class="navbar" aria-label="主导航">
+    <div class="nav-inner">
+      <a class="nav-logo" href="index.html">{{PROFILE_NAME}}</a>
+      <div class="nav-links">
+        <a class="nav-link" href="index.html">主页</a>
+        <a class="nav-link" href="stamps/index.html">集邮册</a>
+        <a class="nav-link" href="workspace.html">工作台</a>
+        <a class="nav-link is-optional" href="stats.html">统计</a>
+        <a class="nav-link is-active is-optional" href="changelog.html" aria-current="page">日志</a>
+        <button class="theme-toggle" aria-label="切换主题" type="button">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.73 12.73 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <div class="container">
+
+      <header class="page-head">
+        <p class="page-eyebrow">Changelog</p>
+        <h1 class="page-title">更新日志</h1>
+        <p class="page-lead">
+          这里没有手写的更新说明——每一条都是 <code>git log</code> 里的真实提交，构建时读取、按日期归组。
+          提交信息写得好，日志就永远不会过期。
+        </p>
+      </header>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>提交记录</h2>
+          <span class="hint">{{LOG_RANGE}}</span>
+        </div>
+        {{LOG_BODY}}
+      </section>
+
+      <p class="notice">
+        {{LOG_NOTE}}
+      </p>
+
+      <div class="page-links">
+        <a href="stats.html">→ 查看数据统计</a>
+        <a href="workspace.html">→ 进入工作台</a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p class="footer-copyright">Copyright © 2026 {{COPYRIGHT_NAME}} · All Rights Reserved</p>
+      <p class="footer-text">{{BUILD_META}}</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.querySelector('.theme-toggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { localStorage.setItem('showcase-theme', next); } catch (e) {}
+      });
+    })();
+  </script>
+</body>
+</html>

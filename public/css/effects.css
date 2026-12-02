@@ -6,8 +6,7 @@
    样式全部以 .fx- 前缀命名，不与 components.css 的既有选择器冲突。
    ========================================================================== */
 
-.fx-trail,
-.fx-disk {
+.fx-stage {
   --fx-pink: #fe0990;
   --fx-mint: #7cffe8;
   --fx-on-mint: #111111;
@@ -17,8 +16,7 @@
 }
 
 /* 浅色主题：荧光薄荷在浅底读不出，压深并翻转块上的字色 */
-:root[data-theme='light'] .fx-trail,
-:root[data-theme='light'] .fx-disk {
+:root[data-theme='light'] .fx-stage {
   --fx-mint: #00b39b;
   --fx-on-mint: #ffffff;
   --fx-line: rgb(15 23 42 / 0.8);
@@ -53,30 +51,92 @@
   pointer-events: none;
 }
 
-.fx-hint {
-  margin: 0;
-  padding: 14px 1rem 0;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--text-faint);
-  text-align: center;
-}
-
 /* --------------------------------------------------------------------------
  * 1. 鼠标轨迹画廊
  * ------------------------------------------------------------------------ */
-.fx-trail {
+.fx-stage {
+  /* 两个面板共用同一个内容高度：切换时页面不跳动 */
+  --fx-h: clamp(360px, 56vh, 600px);
+  /* 面板底部呼吸空间（提示语移除后只作间距） */
+  --fx-pad-b: 24px;
+
   position: relative;
+  padding-block: var(--section-gap) 0;
   border-top: 1px solid var(--border);
 }
 
-.fx-trail__stage {
+/* ---- 区块头：左侧标签 + 右侧切换键 ---- */
+.fx-stage__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: clamp(16px, 2.4vw, 30px);
+}
+
+.fx-stage__bar .fx-eyebrow {
+  margin: 0;
+}
+
+.fx-tabs {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--fx-line);
+  background: var(--bg-soft);
+}
+
+.fx-tab {
+  font-family: var(--fx-display);
+  font-size: clamp(11px, 1.05vw, 13px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 0.5em 1.15em;
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.fx-tab:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.fx-tab.is-active {
+  background: var(--fx-pink);
+  color: #111;
+}
+
+.fx-tab:focus-visible {
+  outline: 2px solid var(--fx-mint);
+  outline-offset: 2px;
+}
+
+/* 面板：高度锁定为 --fx-h，底部留一小段呼吸空间 */
+.fx-panel {
   position: relative;
+  height: var(--fx-h);
+  padding-bottom: var(--fx-pad-b);
+}
+
+/* 隐藏的面板不参与布局，也不接受指针事件 */
+.fx-panel[hidden] {
+  display: none;
+}
+
+.fx-outline--left {
+  text-align: left;
+  margin: 0;
+}
+
+.fx-trail__stage {
+  position: absolute;
+  inset: 0 0 var(--fx-pad-b);
   display: grid;
   place-items: center;
-  height: min(68vh, 620px);
-  min-height: 360px;
   padding-inline: clamp(1rem, 4vw, 2rem);
   overflow: hidden;
 }
@@ -132,23 +192,36 @@
 /* --------------------------------------------------------------------------
  * 2. 可甩动卡堆
  * ------------------------------------------------------------------------ */
-.fx-disk {
-  position: relative;
-  padding-block: var(--section-gap) 0;
-  border-top: 1px solid var(--border);
+#card-stack {
+  display: grid;
+  place-items: center;
 }
 
-.fx-disk__head {
-  margin-bottom: clamp(18px, 2.6vw, 34px);
+/* id 选择器的优先级高于 .fx-panel[hidden]，这里必须显式关掉 */
+#card-stack[hidden] {
+  display: none;
 }
 
-.fx-disk__head .fx-outline {
-  text-align: left;
+/* id 选择器的优先级高于 .fx-panel[hidden]，这里必须显式关掉 */
+#card-stack[hidden] {
+  display: none;
 }
 
+/* PICK A CARD 作为背景大字压在卡片后面，不占流 */
+#card-stack .fx-outline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: clamp(10px, 4%, 44px);
+  margin: 0;
+}
+
+/* 宽度同时受三件事约束：720 上限、容器宽度、面板可用高度 × 1.6
+   （16/10 的栈，高 = 宽 × 0.625，反推即宽 = 高 × 1.6） */
 .fx-disk__stack {
   position: relative;
-  width: min(720px, 100%);
+  z-index: 1;
+  width: min(720px, 100%, calc((var(--fx-h) - var(--fx-pad-b)) * 1.6));
   margin: 0 auto;
   aspect-ratio: 16 / 10;
 }
@@ -246,13 +319,14 @@
  * 响应式
  * ------------------------------------------------------------------------ */
 @media (max-width: 720px) {
-  .fx-trail__stage {
-    height: 56vh;
-    min-height: 320px;
+  .fx-stage {
+    --fx-h: clamp(330px, 52vh, 480px);
+    --fx-pad-b: 18px;
   }
 
   .fx-disk__stack {
     aspect-ratio: 1 / 1;
+    width: min(100%, calc(var(--fx-h) - var(--fx-pad-b)));
   }
 
   .fx-disk__card {

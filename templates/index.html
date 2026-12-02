@@ -53,6 +53,8 @@
         <a class="nav-link is-active" href="index.html" aria-current="page">主页</a>
         <a class="nav-link" href="stamps/index.html">集邮册</a>
         <a class="nav-link" href="workspace.html">工作台</a>
+        <a class="nav-link is-optional" href="stats.html">统计</a>
+        <a class="nav-link is-optional" href="changelog.html">日志</a>
         <button class="theme-toggle" aria-label="切换主题" type="button">
           <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.73 12.73 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
@@ -95,15 +97,43 @@
   </section>
 
   <!-- ================================================================== -->
-  <!-- 鼠标轨迹画廊 —— 光标扫过，作品卡跟随生成并消散                        -->
+  <!-- 交互区：轨迹画廊 / 卡堆（同一区块，Tab 切换）                          -->
   <!-- ================================================================== -->
-  <section class="fx-trail" id="mouse-trail" aria-label="鼠标轨迹画廊">
-    <div class="fx-trail__stage" id="trailStage">
-      <p class="fx-eyebrow">// MOUSE TRAIL</p>
-      <h2 class="fx-outline">WHAT I HAVE DONE</h2>
-      <div class="fx-trail__cards" id="trailCards" aria-hidden="true"></div>
+  <section class="fx-stage" id="playground" aria-label="主页交互区">
+    <div class="container">
+
+      <div class="fx-stage__bar">
+        <p class="fx-eyebrow">// PLAYGROUND</p>
+        <div class="fx-tabs" role="tablist" aria-label="切换交互方式">
+          <button class="fx-tab is-active" id="tab-trail" type="button" role="tab"
+                  aria-selected="true" aria-controls="mouse-trail" data-fx-panel="trail">轨迹画廊</button>
+          <button class="fx-tab" id="tab-disk" type="button" role="tab"
+                  aria-selected="false" aria-controls="card-stack" data-fx-panel="disk" tabindex="-1">卡堆</button>
+        </div>
+      </div>
+
+      <div class="fx-panel" id="mouse-trail" role="tabpanel" aria-labelledby="tab-trail">
+        <div class="fx-trail__stage" id="trailStage">
+          <h2 class="fx-outline">WHAT I HAVE DONE</h2>
+          <div class="fx-trail__cards" id="trailCards" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="fx-panel" id="card-stack" role="tabpanel" aria-labelledby="tab-disk" hidden>
+        <h2 class="fx-outline fx-outline--left">PICK A CARD</h2>
+        <div class="fx-disk__stack">
+          <!-- 图源：《绝区零》官方月历壁纸（2026 年 7 / 8 / 9 / 10 / 12 月），
+               版权归米哈游所有，个人站点非商用展示。原图 2560×1440，等比压到 1280×720 WebP -->
+          <img class="fx-disk__card" src="assets/zzz/wanqing.webp" alt="《绝区零》挽昼（2026 年 12 月官方月历壁纸）" width="1280" height="720" draggable="false" loading="lazy">
+          <img class="fx-disk__card" src="assets/zzz/roxy.webp" alt="《绝区零》洛克茜·伊芙丽塔·普莱斯（2026 年 10 月官方月历壁纸）" width="1280" height="720" draggable="false" loading="lazy">
+          <img class="fx-disk__card" src="assets/zzz/claret.webp" alt="《绝区零》克拉蕾·弗林特（2026 年 9 月官方月历壁纸）" width="1280" height="720" draggable="false" loading="lazy">
+          <img class="fx-disk__card" src="assets/zzz/remelle.webp" alt="《绝区零》蕾米埃尔·丹（2026 年 8 月官方月历壁纸）" width="1280" height="720" draggable="false" loading="lazy">
+          <img class="fx-disk__card" src="assets/zzz/norma.webp" alt="《绝区零》诺玛·霍洛威尔（2026 年 7 月官方月历壁纸）" width="1280" height="720" draggable="false" loading="lazy">
+          <span class="fx-disk__label" aria-hidden="true">DRAG ME</span>
+        </div>
+      </div>
+
     </div>
-    <p class="fx-hint">移动光标 — 卡片跟随，然后消散</p>
   </section>
 
   <!-- ================================================================== -->
@@ -152,27 +182,6 @@
         {{PRODUCTS}}
       </div>
     </div>
-  </section>
-
-  <!-- ================================================================== -->
-  <!-- 照片卡堆 —— 抓起一张甩出去，双击全部归位                              -->
-  <!-- ================================================================== -->
-  <section class="fx-disk" id="card-stack" aria-label="作品卡堆">
-    <div class="container">
-      <div class="fx-disk__head">
-        <p class="fx-eyebrow">// DRAG &amp; THROW</p>
-        <h2 class="fx-outline">PICK A CARD</h2>
-      </div>
-      <div class="fx-disk__stack">
-        <img class="fx-disk__card" src="assets/products/videogettool.svg" alt="VideoGetTool" draggable="false" loading="lazy">
-        <img class="fx-disk__card" src="assets/products/dataagent.svg" alt="DataAgent" draggable="false" loading="lazy">
-        <img class="fx-disk__card" src="assets/products/autoclicker.svg" alt="AutoClicker" draggable="false" loading="lazy">
-        <img class="fx-disk__card" src="assets/products/password-safer.svg" alt="password-safer" draggable="false" loading="lazy">
-        <img class="fx-disk__card" src="assets/products/photo-get-skill.svg" alt="photo-get-skill" draggable="false" loading="lazy">
-        <span class="fx-disk__label" aria-hidden="true">DRAG ME</span>
-      </div>
-    </div>
-    <p class="fx-hint">抓起一张甩出去 — 双击空白处全部归位</p>
   </section>
 
   <!-- ================================================================== -->
